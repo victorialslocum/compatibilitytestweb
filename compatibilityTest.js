@@ -9,12 +9,10 @@ var scoreboardDiv = document.getElementById("scoreboard-div");
 var textContainer = document.getElementById("textcontainer");
 
 // global variables
-var inputText = "";
 var userName = "";
 var sexyName = "";
 var favColor = "";
 var toebees = "";
-var previousButtonText = "";
 var wormLength = 0;
 var score = 0;
 var userDict = {};
@@ -66,6 +64,8 @@ const textNodes = [
         inputform: true,
         text: "Submit",
         nextText: 4,
+        handler: question1,
+        responseField: "line1",
       },
     ],
   },
@@ -90,6 +90,8 @@ const textNodes = [
         inputform: true,
         text: "Submit",
         nextText: 6,
+        handler: question2,
+        responseField: "line1",
       },
     ],
   },
@@ -114,6 +116,8 @@ const textNodes = [
         inputform: true,
         text: "Submit",
         nextText: 8,
+        handler: question3,
+        responseField: "line1",
       },
     ],
   },
@@ -166,21 +170,29 @@ const textNodes = [
         text: "yes",
         scoreValue: 7,
         nextText: 11,
+        handler: question4,
+        responseField: "line2",
       },
       {
         text: "no",
         scoreValue: 5,
         nextText: 11,
+        handler: question4,
+        responseField: "line2",
       },
       {
         text: "idk",
         scoreValue: -5,
         nextText: 11,
+        handler: question4,
+        responseField: "line2",
       },
       {
         text: "why",
         scoreValue: -5,
         nextText: 11,
+        handler: question4,
+        responseField: "line2",
       },
     ],
   },
@@ -205,6 +217,8 @@ const textNodes = [
         inputform: true,
         text: "Submit",
         nextText: 13,
+        handler: question5,
+        responseField: "line1",
       },
     ],
   },
@@ -229,21 +243,29 @@ const textNodes = [
         text: "omg yes",
         scoreValue: 10,
         nextText: 15,
+        handler: question6,
+        responseField: "line1",
       },
       {
         text: "ew",
         scoreValue: -7,
         nextText: 15,
+        handler: question6,
+        responseField: "line1",
       },
       {
         text: "idk",
         scoreValue: -5,
         nextText: 15,
+        handler: question6,
+        responseField: "line1",
       },
       {
         text: "why",
         scoreValue: -5,
         nextText: 15,
+        handler: question6,
+        responseField: "line1",
       },
     ],
   },
@@ -256,6 +278,8 @@ const textNodes = [
         text: "continue",
         scoreValue: 0,
         nextText: 16,
+        handler: returnScore,
+        responseField: "line2",
       },
     ],
   },
@@ -273,6 +297,7 @@ const textNodes = [
         text: "try again",
         scoreValue: 0,
         nextText: 1,
+        reset: true,
       },
     ],
   },
@@ -286,6 +311,7 @@ const textNodes = [
         text: "back to test",
         scoreValue: 0,
         nextText: 1,
+        reset: true,
       },
     ],
   },
@@ -379,13 +405,13 @@ function updateScores() {
 }
 
 // main function that changes html
-function showTextNode(textNodeIndex) {
+function showTextNode(textNodeIndex, overrides = {}) {
   console.log("score: ", score);
 
   // find textNode and change text
   const textNode = textNodes.find((textNode) => textNode.id === textNodeIndex);
-  line1.innerText = textNode.line1;
-  line2.innerText = textNode.line2;
+  line1.innerText = overrides.line1 ?? textNode.line1;
+  line2.innerText = overrides.line2 ?? textNode.line2;
 
   // remove all elements except text box
   optionButtonsElement.innerHTML = "";
@@ -405,27 +431,30 @@ function showTextNode(textNodeIndex) {
       const submitButton = document.createElement("input");
       submitButton.setAttribute("type", "submit");
       submitButton.classList.add("submit-button");
-      submitButton.addEventListener("click", () => {
-        updateNextTextNode(nextTextNodeIndex);
-        selectOption(option);
-      });
+      submitButton.value = option.text;
       input.appendChild(inputForm);
       input.appendChild(submitButton);
+      input.onsubmit = (event) => {
+        event.preventDefault();
+        const inputText = inputForm.value;
+        const response = option.handler ? option.handler(inputText) : "";
+        const responseOverrides = {};
+        if (option.responseField) {
+          responseOverrides[option.responseField] = response;
+        }
+        showTextNode(nextTextNodeIndex, responseOverrides);
+      };
 
       // keep the text container, get rid of scoreboard
       textContainer.style.display = "block";
       scoreboardDiv.style.display = "none";
     } else if (option.scoreboard) {
       // if option.scoreboard = true, keep the button stuff, and add scoreboard stuff
-      const scoreValue = option.scoreValue;
       const button = document.createElement("button");
       button.innerText = option.text;
       button.classList.add("btn");
       button.addEventListener("click", () => {
-        previousButtonText = option.text;
-        updateNextTextNodeButton(nextTextNodeIndex);
-        addToScore(scoreValue);
-        selectOption(option);
+        selectOption(option, nextTextNodeIndex);
       });
       optionButtonsElement.appendChild(button);
 
@@ -437,15 +466,11 @@ function showTextNode(textNodeIndex) {
       textContainer.style.display = "none";
     } else {
       // basically adds the amount of buttons that is specified by the amount of items in options
-      const scoreValue = option.scoreValue;
       const button = document.createElement("button");
       button.innerText = option.text;
       button.classList.add("btn");
       button.addEventListener("click", () => {
-        previousButtonText = option.text;
-        updateNextTextNodeButton(nextTextNodeIndex);
-        addToScore(scoreValue);
-        selectOption(option);
+        selectOption(option, nextTextNodeIndex);
       });
       optionButtonsElement.appendChild(button);
 
@@ -461,37 +486,21 @@ function addToScore(change) {
   score += change;
 }
 
-// finds the next text node and updates the text before its passed into the show text node function
-// choses function based on an array of functions
-function updateNextTextNode(nextTextNodeIndex) {
-  const nextTextNode = textNodes.find(
-    (nextTextNode) => nextTextNode.id === nextTextNodeIndex
-  );
-  inputText = document.getElementById("input-text").value;
-  nextTextNode.line1 = choseFunction(inputText, nextTextNodeIndex);
-}
+function selectOption(option, nextTextNodeIndex) {
+  addToScore(option.scoreValue);
 
-// same thing as above but uses the previous selected button text as the input to the function
-function updateNextTextNodeButton(nextTextNodeIndex) {
-  const nextTextNode = textNodes.find(
-    (nextTextNode) => nextTextNode.id === nextTextNodeIndex
-  );
-  inputText = previousButtonText;
-  nextTextNode.line2 = choseFunction(inputText, nextTextNodeIndex);
-}
-
-// runs the function to show the text node with the next text node number
-function selectOption(option) {
-  const nextTextNodeId = option.nextText;
-  if (nextTextNodeId <= 0) {
-    return startGame();
+  if (option.reset) {
+    deleteScore();
+    showTextNode(nextTextNodeIndex);
+    return;
   }
-  showTextNode(nextTextNodeId);
-}
 
-// blank question
-function question0() {
-  return "";
+  const response = option.handler ? option.handler(option.text) : "";
+  const responseOverrides = {};
+  if (option.responseField) {
+    responseOverrides[option.responseField] = response;
+  }
+  showTextNode(nextTextNodeIndex, responseOverrides);
 }
 
 // content questions
@@ -678,35 +687,6 @@ function returnScore() {
 function deleteScore() {
   score = 0;
   return "I'm your host, Vicomputoria, programmed into this terrible code";
-}
-
-function question7() {
-  score = 0;
-  return "hello there! welcome to the Victoria Compatibility Test\nI'm your host, Vicomputoria, programmed into this terrible code";
-}
-
-function choseFunction(input, index) {
-  const arrayOfFunctions = [
-    deleteScore,
-    deleteScore,
-    question0,
-    question0,
-    question1,
-    question0,
-    question2,
-    question0,
-    question3,
-    question0,
-    question0,
-    question4,
-    question0,
-    question5,
-    question0,
-    question6,
-    returnScore,
-    question7,
-  ];
-  return arrayOfFunctions[index](input);
 }
 
 startGame();
